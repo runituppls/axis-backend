@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nametag editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#09090b;--panel:#0f0f12;--line:#1c1c22;--field:#15151a;--text:#f4f4f6;--mute:#8a8a96;--accent:#8b7cf6;--danger:#f0506e}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 600px at 105% 40%,#1d0f33 0,transparent 60%),var(--bg);color:var(--text);font:14px/1.4 Inter,system-ui,sans-serif;min-height:100vh}
+.app{display:grid;grid-template-columns:430px 1fr;gap:24px;max-width:1560px;margin:0 auto;padding:22px}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px}
+h2{margin:0 0 14px;font:700 15px Inter;letter-spacing:-.01em}
+h2 small{color:var(--mute);font-weight:500;margin-left:6px}
+label{display:block;color:var(--mute);font-size:12px;margin:12px 0 6px}
+input[type=text],input[type=password],select{width:100%;background:var(--field);border:1px solid transparent;color:var(--text);border-radius:12px;padding:11px 12px;font:inherit;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:12px;padding:11px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+button:hover{background:#1c1c23}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:#bdbdc4;color:#0a0a0c;border:0}button.primary:hover{background:#d2d2d8}
+button.danger{color:var(--danger);border-color:#4a1a26;background:transparent;flex:0 0 100px}
+.player{display:flex;align-items:center;gap:12px;background:var(--field);border-radius:14px;padding:12px;margin:14px 0}
+.player img{width:40px;height:40px;border-radius:50%;background:#222}
+.player b{display:block}.player span{color:var(--mute);font-size:11px}
+.badge{margin-left:auto;font-size:11px;font-weight:600;background:#23232b;border-radius:8px;padding:4px 9px}
+.seg{display:flex;background:var(--field);border-radius:12px;padding:4px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mute);padding:8px 4px;font-size:13px}
+.seg button.on{background:#2a2a32;color:var(--text)}
+.color{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:6px 10px}
+.color input[type=color]{width:30px;height:30px;border:0;border-radius:8px;padding:0;background:none;cursor:pointer}
+.color span{font-size:13px}
+.preview-head{display:flex;justify-content:space-between;align-items:center}
+.zoom{display:flex;gap:4px}.zoom button{background:none;border:0;color:var(--mute);padding:6px 10px;font-size:12px}.zoom button.on{background:#1f1f26;color:var(--text)}
+.stage{margin-top:16px;height:280px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,#0c0c10,#120d1c);display:flex;align-items:center;justify-content:center;gap:56px}
+.stage figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+.stage figcaption{color:var(--mute);font-size:12px}
+.note{color:var(--mute);font-size:12px;margin:14px 0 0}
+/* tag */
+.tag{--s:2;position:relative;width:calc(150px*var(--s));height:calc(48px*var(--s));overflow:hidden;color:#fff;flex:none}
+.tag .bg{position:absolute;inset:0;background-size:cover;background-position:center;background-color:#101014}
+.tag .ring{position:absolute;inset:0;pointer-events:none}
+.tag .ico{position:absolute;border-radius:50%;background-size:cover;background-position:center;background-color:#16161b}
+.tag .t{position:absolute;white-space:nowrap}
+.tag.full .ico{left:calc(9px*var(--s));top:calc(9px*var(--s));width:calc(30px*var(--s));height:calc(30px*var(--s))}
+.tag.full .t{left:calc(48px*var(--s));top:calc(5px*var(--s));font-size:calc(20px*var(--s)*.9);font-weight:800;line-height:1.1}
+.tag.full .u{left:calc(48px*var(--s));top:calc(26px*var(--s));font-size:calc(12px*var(--s)*.95);opacity:.6;font-weight:600}
+.tag.mini{width:calc(50px*var(--s))}
+.tag.mini .ico{left:50%;top:50%;width:calc(38px*var(--s));height:calc(38px*var(--s));transform:translate(-50%,-50%)}
+.tag.mini .t,.tag.mini .u{display:none}
+.sh-Pill{border-radius:999px}.sh-Squircle{border-radius:14px}.sh-Docked{border-radius:5px}
+.sh-Chamfer{clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px)}
+.sh-Glass{border-radius:16px;backdrop-filter:blur(8px)}.sh-Glass .bg{opacity:.55}
+.tag.mini.sh-Pill{border-radius:999px}
+/* list */
+.search{margin-bottom:10px}
+.list{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.item{display:flex;align-items:center;gap:12px;background:var(--field);border:1px solid transparent;border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;width:100%;font-weight:400}
+.item:hover{border-color:#2a2a34}.item.on{border-color:var(--accent)}
+.item img{width:32px;height:32px;border-radius:8px;background:#222;flex:none}
+.item b{display:block;font-size:13px}.item span{color:var(--mute);font-size:11.5px}
+.empty{color:var(--mute);padding:18px;text-align:center}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:#1d1d24;border:1px solid var(--line);border-radius:12px;padding:11px 16px;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%)}.toast.err{border-color:var(--danger)}
+@media(max-width:980px){.app{grid-template-columns:1fr}.stage{gap:24px;flex-wrap:wrap;height:auto;padding:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="col">
+    <section class="card">
+      <h2>Player</h2>
+      <div class="row"><input id="q" type="text" placeholder="Username or user ID" autocomplete="off"><button id="load" style="flex:0 0 96px">Load</button></div>
+      <div class="player"><img id="pav" alt=""><div><b id="pname">No player loaded</b><span id="pid">Search a username or ID</span></div><div class="badge" id="pbadge" hidden>Has a tag</div></div>
+      <div class="row"><button class="primary" id="save">Save</button><button id="revert">Revert</button><button class="danger" id="del" title="Delete tag">Delete</button></div>
+      <label>Admin key</label><input id="key" type="password" placeholder="Needed to save or delete">
+      <p class="note" id="gitnote" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Text</h2>
+      <label>Title</label><input id="tagText" type="text" maxlength="24">
+      <label>Font</label>
+      <select id="font"><option>GothamBold</option><option>SourceSansBold</option><option>Arial</option><option>Code</option><option>Fantasy</option></select>
+      <div class="row">
+        <div><label>Title color</label><div class="color"><input type="color" id="textColor"><span></span></div></div>
+        <div><label>Text effect</label><select id="textEffect"><option>None</option><option>Glow</option><option>Shadow</option><option>Outline</option></select></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Shape and size</h2>
+      <label style="margin-top:0">Shape</label><div class="seg" id="shape"></div>
+      <label>Size</label><div class="seg" id="size"></div>
+    </section>
+
+    <section class="card">
+      <h2>Background and icon</h2>
+      <label style="margin-top:0">Background image URL</label><input id="backgroundImage" type="text" placeholder="https://…">
+      <label>Icon image URL</label><input id="iconImage" type="text" placeholder="https://…">
+      <div class="row">
+        <div><label>Outline color</label><div class="color"><input type="color" id="strokeColor"><span></span></div></div>
+        <div><label>Outline width</label><input id="bgStrokeThickness" type="text" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label>Icon outline color</label><div class="color"><input type="color" id="iconStrokeColor"><span></span></div></div>
+        <div><label>Icon outline width</label><input id="iconStrokeThickness" type="text" inputmode="decimal"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="preview-head"><h2 style="margin:0">Preview</h2><div class="zoom" id="zoom"></div></div>
+      <div class="stage">
+        <figure><div id="big" class="tag full"></div><figcaption>Up close</figcaption></figure>
+        <figure><div id="small" class="tag mini"></div><figcaption>Far away</figcaption></figure>
+      </div>
+      <p class="note">Close to how it looks in game. It shrinks to the small circle when the camera is more than 35 studs away.</p>
+    </section>
+
+    <section class="card">
+      <h2>All nametags <small id="count"></small></h2>
+      <input class="search" id="search" type="text" placeholder="Search by name, username or ID">
+      <div class="list" id="list"></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DEFAULT = { tagText:"Magic User", textColor:[255,255,255], strokeColor:[217,73,160], bgStrokeThickness:1.2, iconStrokeColor:[217,73,160], iconStrokeThickness:1,
+  backgroundImage:"", iconImage:"", font:"GothamBold", textEffect:"None", shape:"Pill", size:"Medium" };
+const SIZES = { Small:.85, Medium:1, Large:1.2 };
+const hex = (c) => "#" + c.map((n) => n.toString(16).padStart(2,"0")).join("");
+const rgb = (h) => [1,3,5].map((i) => parseInt(h.slice(i,i+2),16));
+const FONTS = { GothamBold:"Montserrat", SourceSansBold:"Inter", Arial:"Arial", Code:"ui-monospace,monospace", Fantasy:"Impact,fantasy" };
+
+let cfg = { ...DEFAULT }, saved = null, player = null, zoom = 2;
+$("key").value = localStorage.getItem("adminKey") || "";
+
+function toast(msg, err){ const t=$("toast"); t.textContent=msg; t.className="toast show"+(err?" err":""); clearTimeout(toast.t); toast.t=setTimeout(()=>t.className="toast",2600); }
+async function api(path, opts={}){
+  const r = await fetch(path, { ...opts, headers:{ "Content-Type":"application/json", "x-admin-key":$("key").value, ...(opts.headers||{}) } });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// segmented controls
+function seg(id, opts, key){
+  $(id).innerHTML = opts.map((o)=>`<button data-v="${o}">${o}</button>`).join("");
+  $(id).onclick = (e)=>{ const v=e.target.dataset.v; if(v){ cfg[key]=v; render(); } };
+}
+seg("shape",["Pill","Squircle","Docked","Chamfer","Glass"],"shape");
+seg("size",["Small","Medium","Large"],"size");
+$("zoom").innerHTML = [1.5,2,2.5].map((z)=>`<button data-z="${z}">${z}×</button>`).join("");
+$("zoom").onclick = (e)=>{ if(e.target.dataset.z){ zoom=+e.target.dataset.z; render(); } };
+
+// inputs
+const textKeys = ["tagText","font","textEffect","backgroundImage","iconImage"];
+textKeys.forEach((k)=>$(k).addEventListener("input",()=>{ cfg[k]=$(k).value; render(true); }));
+["textColor","strokeColor","iconStrokeColor"].forEach((k)=>$(k).addEventListener("input",()=>{ cfg[k]=rgb($(k).value); render(true); }));
+["bgStrokeThickness","iconStrokeThickness"].forEach((k)=>$(k).addEventListener("input",()=>{ const n=parseFloat($(k).value); cfg[k]=isNaN(n)?0:Math.max(0,Math.min(6,n)); render(true); }));
+
+function tagHTML(c, s, mini){
+  const sc = s * SIZES[c.size];
+  const el = document.createElement("div");
+  el.className = `tag ${mini?"mini":"full"} sh-${c.shape}`;
+  el.style.setProperty("--s", sc);
+  const sw = c.bgStrokeThickness * sc, isw = c.iconStrokeThickness * sc;
+  const col = `rgb(${c.strokeColor})`;
+  const fx = { None:"", Glow:`0 0 ${8*sc}px rgb(${c.textColor})`, Shadow:`0 ${2*sc}px ${4*sc}px rgba(0,0,0,.8)`, Outline:`0 0 ${2*sc}px #000,0 0 ${2*sc}px #000` }[c.textEffect];
+  el.innerHTML = `<div class="bg" style="background-image:${c.backgroundImage?`url('${c.backgroundImage.replace(/'/g,"%27")}')`:"none"}"></div>
+    <div class="ring" style="box-shadow:inset 0 0 0 ${sw}px ${col};border-radius:inherit"></div>
+    <div class="ico" style="${c.iconImage?`background-image:url('${c.iconImage.replace(/'/g,"%27")}');`:""}box-shadow:0 0 0 ${isw}px rgb(${c.iconStrokeColor})"></div>
+    <div class="t" style="color:rgb(${c.textColor});font-family:${FONTS[c.font]||"inherit"};text-shadow:${fx}"></div>
+    <div class="t u"></div>`;
+  el.querySelector(".t").textContent = c.tagText;
+  el.querySelector(".u").textContent = "@" + (player?.name || "username");
+  return el;
+}
+
+function render(keepInputs){
+  if(!keepInputs){
+    textKeys.forEach((k)=>$(k).value=cfg[k]);
+    ["textColor","strokeColor","iconStrokeColor"].forEach((k)=>$(k).value=hex(cfg[k]));
+    ["bgStrokeThickness","iconStrokeThickness"].forEach((k)=>$(k).value=cfg[k]);
+  }
+  ["textColor","strokeColor","iconStrokeColor"].forEach((k)=>$(k).nextElementSibling.textContent=hex(cfg[k]));
+  document.querySelectorAll("#shape button").forEach((b)=>b.classList.toggle("on",b.dataset.v===cfg.shape));
+  document.querySelectorAll("#size button").forEach((b)=>b.classList.toggle("on",b.dataset.v===cfg.size));
+  document.querySelectorAll("#zoom button").forEach((b)=>b.classList.toggle("on",+b.dataset.z===zoom));
+  $("big").replaceWith(Object.assign(tagHTML(cfg,zoom,false),{id:"big"}));
+  $("small").replaceWith(Object.assign(tagHTML(cfg,zoom,true),{id:"small"}));
+}
+
+function setPlayer(p, hasTag){
+  player = p;
+  $("pav").src = p?.avatar || "";
+  $("pname").textContent = p ? (p.displayName || p.name) : "No player loaded";
+  $("pid").textContent = p ? `@${p.name} · ID ${p.id}` : "Search a username or ID";
+  $("pbadge").hidden = !hasTag;
+}
+
+async function loadPlayer(q){
+  try{
+    const p = await api("/api/roblox/user?q="+encodeURIComponent(q));
+    let tag = null;
+    try{ tag = await api("/api/nametags/"+p.id); }catch{}
+    setPlayer(p, !!tag);
+    cfg = { ...DEFAULT, ...(tag?.config||{}) }; saved = structuredClone(cfg);
+    render(); refreshList();
+  }catch(e){ toast(e.message,true); }
+}
+
+$("load").onclick = ()=>{ if($("q").value.trim()) loadPlayer($("q").value.trim()); };
+$("q").addEventListener("keydown",(e)=>{ if(e.key==="Enter") $("load").click(); });
+$("revert").onclick = ()=>{ cfg = structuredClone(saved || DEFAULT); render(); };
+$("key").addEventListener("change",()=>localStorage.setItem("adminKey",$("key").value));
+
+$("save").onclick = async ()=>{
+  if(!player) return toast("Load a player first",true);
+  try{
+    await api("/api/nametags/"+player.id,{ method:"PUT", body:JSON.stringify({ config:cfg, meta:{ name:player.name, displayName:player.displayName, avatar:player.avatar } }) });
+    saved = structuredClone(cfg); setPlayer(player,true); toast("Saved"); refreshList();
+  }catch(e){ toast(e.message,true); }
+};
+$("del").onclick = async ()=>{
+  if(!player) return;
+  if(!confirm(`Delete the nametag for ${player.name}?`)) return;
+  try{ await api("/api/nametags/"+player.id,{ method:"DELETE" }); setPlayer(player,false); cfg={...DEFAULT}; saved=null; render(); toast("Deleted"); refreshList(); }
+  catch(e){ toast(e.message,true); }
+};
+
+// list
+let st; $("search").addEventListener("input",()=>{ clearTimeout(st); st=setTimeout(refreshList,200); });
+async function refreshList(){
+  const r = await api("/api/nametags?q="+encodeURIComponent($("search").value));
+  $("count").textContent = r.total;
+  $("list").innerHTML = r.tags.length ? "" : `<div class="empty">No nametags yet. Load a player and press Save.</div>`;
+  r.tags.forEach((t)=>{
+    const b = document.createElement("button");
+    b.className = "item"+(player?.id===t.id?" on":"");
+    b.innerHTML = `<img alt=""><div><b></b><span></span></div>`;
+    b.querySelector("img").src = t.avatar || "";
+    b.querySelector("b").textContent = t.title || "(no title)";
+    b.querySelector("span").textContent = `@${t.name||"unknown"} · ${t.id}`;
+    b.onclick = ()=>loadPlayer(t.id);
+    $("list").appendChild(b);
+  });
+}
+render(); refreshList();
+fetch("/api/git/status").then((r)=>r.json()).then((g)=>{ if(g.enabled){ const n=$("gitnote"); n.hidden=false; n.textContent=`Saves commit to ${g.repo} (${g.branch}). `+(g.canWrite?"":"No GITHUB_TOKEN set, so saving is read-only."); } }).catch(()=>{});
+</script>
+</body>
+</html>
