@@ -3,6 +3,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
+let sharp = null; // optional: if it fails to install, the server still starts
+try { sharp = (await import("sharp")).default; } catch { console.warn("[img] sharp not available, images will not be converted"); }
 import * as git from "./gitsync.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -162,6 +164,49 @@ app.delete("/api/nametags/:uid", requireAdmin, async (req, res) => {
   delete db.tags[req.params.uid];
   save();
   res.json({ ok: true });
+});
+
+// ---- public bulk lookup: everyone with a saved tag is visible, whether or not they run the script ----
+// GET /api/tags?ids=1,2,3  ->  { tags: { "1": { v: <version>, config: {...} } } }
+app.get("/api/tags", (req, res) => {
+  const ids = String(req.query.ids || "").split(",").filter(isId).slice(0, 200);
+  const tags = {};
+  for (const id of ids) if (db.tags[id]) tags[id] = { v: db.tags[id].updatedAt || 0, config: db.tags[id].config };
+  // which of these players are running the script right now (they get the default tag if they have no custom one)
+  prune();
+  const live = new Set();
+  for (const jobs of Object.values(presence)) for (const users of Object.values(jobs)) for (const uid of Object.keys(users)) live.add(uid);
+  res.set("Cache-Control", "no-store").json({ tags, active: ids.filter((id) => live.has(id)) });
+});
+
+// ---- image proxy: converts any image (webp, jpg, gif, avif...) to PNG so Roblox can display it ----
+// Only URLs that are actually used by a saved nametag are allowed, so this is not an open proxy.
+const imgCache = new Map(); // url -> Buffer
+app.get("/api/img", async (req, res) => {
+  const u = String(req.query.u || "");
+  const allowed = new Set();
+  for (const t of Object.values(db.tags)) { allowed.add(t.config?.backgroundImage); allowed.add(t.config?.iconImage); }
+  if (!u || !allowed.has(u)) return res.status(403).json({ error: "Image is not used by any nametag" });
+  try {
+    let png = imgCache.get(u);
+    if (!png) {
+      const r = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0" } });
+      if (!r.ok) throw new Error("fetch " + r.status);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 10 * 1024 * 1024) throw new Error("too large");
+      if (sharp) {
+        png = await sharp(buf).resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: true }).png().toBuffer();
+      } else if (buf.subarray(0, 4).toString("latin1") === "\x89PNG" || buf[0] === 0xff) {
+        png = buf; // already PNG/JPEG, pass through
+      } else throw new Error("unsupported image type (converter unavailable)");
+      if (imgCache.size > 300) imgCache.delete(imgCache.keys().next().value);
+      imgCache.set(u, png);
+    }
+    res.set({ "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" }).send(png);
+  } catch (e) {
+    console.warn("[img] failed", u, e.message);
+    res.status(502).json({ error: "Could not load image: " + e.message });
+  }
 });
 
 // ---- blacklist (Lua checks this on load) ----
