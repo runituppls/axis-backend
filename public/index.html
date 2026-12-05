@@ -237,21 +237,43 @@ function renderFrameList(){
 }
 $("addFrame").addEventListener("click", ()=>{ cfg.iconFrames.push(""); renderFrameList(); });
 
+// rough text-width estimate (px per character at font-size 1) so the card can
+// grow with longer titles instead of clipping them
+function estCharWidth(text, bold){
+  let w = 0;
+  for(const ch of text) w += /[iIl1.,:;'|]/.test(ch) ? 0.32 : /[mMW]/.test(ch) ? 0.9 : 0.56;
+  return w * (bold ? 1.08 : 1);
+}
+
 function tagHTML(c, s, mini){
   const sc = s * SIZES[c.size];
   const el = document.createElement("div");
-  el.className = `tag ${mini?"mini":"full"} sh-${c.shape}`;
+  el.className = `tag ${mini?"mini":"full"} sh-${c.shape}${c.pulse?" pulse":""}`;
   el.style.setProperty("--s", sc);
+  if(c.shape === "Custom") el.style.setProperty("--rad", c.customRadius + "px");
   const sw = c.bgStrokeThickness * sc, isw = c.iconStrokeThickness * sc;
   const col = `rgb(${c.strokeColor})`;
   const fx = { None:"", Glow:`0 0 ${8*sc}px rgb(${c.textColor})`, Shadow:`0 ${2*sc}px ${4*sc}px rgba(0,0,0,.8)`, Outline:`0 0 ${2*sc}px #000,0 0 ${2*sc}px #000` }[c.textEffect];
-  el.innerHTML = `<div class="bg" style="background-image:${c.backgroundImage?`url('${c.backgroundImage.replace(/'/g,"%27")}')`:"none"}"></div>
+  const sub = c.subtitle || ("@" + (player?.name || "username"));
+
+  // auto-width: base card (150px at scale 1) plus room for whichever of the
+  // title/subtitle is longer, so a short tag stays compact and a long one grows
+  if(!mini){
+    const titlePx = estCharWidth(c.tagText, true) * 20;
+    const subPx = estCharWidth(sub, false) * 12;
+    const textW = Math.max(titlePx, subPx);
+    const width = Math.max(150, 48 + textW + 14); // icon + gap + text + right padding
+    el.style.width = `calc(${width}px * var(--s))`;
+  }
+
+  el.innerHTML = `<div class="bg" style="background-image:${c.backgroundImage?`url('${c.backgroundImage.replace(/'/g,"%27")}')`:"none"};opacity:${(c.bgOpacity??100)/100}"></div>
     <div class="ring" style="box-shadow:inset 0 0 0 ${sw}px ${col};border-radius:inherit"></div>
     <div class="ico" style="${c.iconImage?`background-image:url('${c.iconImage.replace(/'/g,"%27")}');`:""}box-shadow:0 0 0 ${isw}px rgb(${c.iconStrokeColor})"></div>
     <div class="t" style="color:rgb(${c.textColor});font-family:${FONTS[c.font]||"inherit"};text-shadow:${fx}"></div>
-    <div class="t u"></div>`;
+    <div class="t u"></div>
+    ${c.verified ? `<div class="verified">✓</div>` : ""}`;
   el.querySelector(".t").textContent = c.tagText;
-  el.querySelector(".u").textContent = "@" + (player?.name || "username");
+  el.querySelector(".u").textContent = sub;
   return el;
 }
 
@@ -260,13 +282,36 @@ function render(keepInputs){
     textKeys.forEach((k)=>$(k).value=cfg[k]);
     ["textColor","strokeColor","iconStrokeColor"].forEach((k)=>$(k).value=hex(cfg[k]));
     ["bgStrokeThickness","iconStrokeThickness"].forEach((k)=>$(k).value=cfg[k]);
+    $("bgOpacity").value = cfg.bgOpacity ?? 100;
+    $("frameFps").value = cfg.frameFps ?? 6;
+    $("subtitle").value = cfg.subtitle || "";
+    $("customRadius").value = cfg.customRadius ?? 14;
+    $("tier").value = cfg.tier || "None";
+    renderFrameList();
   }
   ["textColor","strokeColor","iconStrokeColor"].forEach((k)=>$(k).nextElementSibling.textContent=hex(cfg[k]));
   document.querySelectorAll("#shape button").forEach((b)=>b.classList.toggle("on",b.dataset.v===cfg.shape));
   document.querySelectorAll("#size button").forEach((b)=>b.classList.toggle("on",b.dataset.v===cfg.size));
+  document.querySelectorAll("#verified button").forEach((b)=>b.classList.toggle("on", (b.dataset.v==="true")===!!cfg.verified));
+  document.querySelectorAll("#pulse button").forEach((b)=>b.classList.toggle("on", (b.dataset.v==="true")===!!cfg.pulse));
   document.querySelectorAll("#zoom button").forEach((b)=>b.classList.toggle("on",+b.dataset.z===zoom));
   $("big").replaceWith(Object.assign(tagHTML(cfg,zoom,false),{id:"big"}));
   $("small").replaceWith(Object.assign(tagHTML(cfg,zoom,true),{id:"small"}));
+  startFramePreview();
+}
+
+// cycles .ico background-image through cfg.iconFrames so the editor preview
+// shows roughly what the in-game sprite-sequence animation will look like
+let frameTimer;
+function startFramePreview(){
+  clearInterval(frameTimer);
+  const frames = (cfg.iconFrames || []).filter(Boolean);
+  if(!frames.length) return;
+  let i = 0;
+  frameTimer = setInterval(()=>{
+    i = (i + 1) % frames.length;
+    document.querySelectorAll(".ico").forEach((el)=>{ el.style.backgroundImage = `url('${frames[i].replace(/'/g,"%27")}')`; });
+  }, 1000 / Math.max(1, cfg.frameFps || 6));
 }
 
 function setPlayer(p, hasTag){
